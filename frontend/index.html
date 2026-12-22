@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capsule Wardrobe AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --pink-50: #fff2f6;
+      --pink-100: #ffe4ec;
+      --pink-200: #fecdd9;
+      --pink-300: #f9a8be;
+      --pink-500: #d95d8c;
+
+      --blue-50: #f2f8ff;
+      --blue-100: #e0eeff;
+      --blue-200: #c2dcff;
+      --blue-300: #93c5fd;
+      --blue-500: #4a88d4;
+
+      --ink: #2b2733;
+      --muted: #6e6878;
+      --danger: #d93f60;
+      --shadow: 0 8px 24px rgba(120, 110, 145, 0.1);
+      --shadow-sm: 0 2px 10px rgba(120, 110, 145, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      min-height: 100vh;
+      color: var(--ink);
+      padding: 28px 16px 48px;
+      background:
+        radial-gradient(circle at 12% 10%, var(--pink-100) 0%, transparent 35%),
+        radial-gradient(circle at 88% 12%, var(--blue-100) 0%, transparent 35%),
+        linear-gradient(135deg, #fff7fa 0%, #f4f9ff 100%);
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    header {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid #fff;
+      border-radius: 20px;
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      background: linear-gradient(90deg, var(--pink-500), var(--blue-500));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.88rem;
+      font-weight: 500;
+      margin-top: 3px;
+    }
+
+    .health-pill {
+      background: var(--blue-50);
+      border: 1px solid var(--blue-200);
+      color: var(--blue-500);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .health-pill.offline {
+      background: #fff0f3;
+      border-color: #ffc2d0;
+      color: var(--danger);
+    }
+
+    .tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.82);
+      padding: 6px;
+      border-radius: 14px;
+      border: 1px solid #fff;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      padding: 9px 18px;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--muted);
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab:hover {
+      background: var(--pink-50);
+      color: var(--ink);
+    }
+
+    .tab.active {
+      background: linear-gradient(135deg, var(--pink-300), var(--blue-300));
+      color: #fff;
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card {
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid #fff;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .filter-bar {
+      background: rgba(255, 255, 255, 0.85);
+      border: 1px solid #fff;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      align-items: center;
+    }
+
+    input, select, textarea {
+      padding: 10px 12px;
+      border: 1px solid var(--blue-200);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: var(--ink);
+      background: #fff;
+      outline: none;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--pink-300);
+      box-shadow: 0 0 0 3px rgba(249, 168, 190, 0.25);
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #f095b3, #82b5f5);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      filter: brightness(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, var(--blue-100), var(--pink-100));
+      color: var(--ink);
+    }
+
+    .btn-danger {
+      background: #fff0f4;
+      color: var(--danger);
+      border: 1px solid #ffd1dc;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger:hover {
+      background: #ffe3ea;
+    }
+
+    .item-card {
+      border-top: 4px solid var(--pink-200);
+    }
+    .item-card.cat-bottom { border-top-color: var(--blue-200); }
+    .item-card.cat-outerwear { border-top-color: #d7ccf5; }
+    .item-card.cat-shoes { border-top-color: #ffd9b8; }
+    .item-card.cat-accessory { border-top-color: #c2ebe0; }
+
+    .item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .item-title {
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 0.84rem;
+      margin-bottom: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      background: var(--blue-50);
+      border: 1px solid var(--blue-200);
+      color: var(--blue-500);
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin: 2px 4px 2px 0;
+    }
+
+    .badge.formality {
+      background: var(--pink-50);
+      border-color: var(--pink-200);
+      color: var(--pink-500);
+    }
+
+    .status {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin: 10px 0;
+    }
+
+    .error {
+      color: var(--danger);
+      background: #fff0f4;
+      border: 1px solid #ffd1dc;
+      padding: 10px 14px;
+      border-radius: 10px;
+      display: inline-block;
+    }
+
+    .outfit-card {
+      background: linear-gradient(145deg, rgba(255,255,255,0.95), rgba(242,248,255,0.92));
+    }
+
+    .outfit-header {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--pink-500);
+      margin-bottom: 8px;
+    }
+
+    .reasoning {
+      color: var(--ink);
+      font-size: 0.92rem;
+      margin-bottom: 14px;
+      line-height: 1.5;
+      background: var(--pink-50);
+      padding: 10px 14px;
+      border-radius: 10px;
+      border-left: 3px solid var(--pink-300);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Capsule Wardrobe AI</h1>
+        <div class="subtitle">Your closet assistant</div>
+      </div>
+      <div class="health-pill" id="healthStatus">Checking status...</div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('closet', this)">My Closet</button>
+      <button class="tab" onclick="switchTab('ingest', this)">Add Clothes</button>
+      <button class="tab" onclick="switchTab('style', this)">Style Me</button>
+    </div>
+
+    <!-- TAB 1: MY CLOSET -->
+    <section id="closet" class="panel active">
+      <div class="filter-bar">
+        <select id="filterCategory">
+          <option value="">All Categories</option>
+          <option value="top">Top</option>
+          <option value="bottom">Bottom</option>
+          <option value="outerwear">Outerwear</option>
+          <option value="shoes">Shoes</option>
+          <option value="accessory">Accessory</option>
+        </select>
+        <select id="filterFormality">
+          <option value="">All Formalities</option>
+          <option value="casual">Casual</option>
+          <option value="smart-casual">Smart-Casual</option>
+          <option value="formal">Formal</option>
+          <option value="ethnic">Ethnic</option>
+          <option value="gym">Gym</option>
+        </select>
+        <button class="btn" onclick="loadCloset()">Refresh</button>
+      </div>
+      <div id="closetGrid" class="grid"></div>
+    </section>
+
+    <!-- TAB 2: ADD CLOTHES -->
+    <section id="ingest" class="panel">
+      <div class="card">
+        <div class="item-title" style="margin-bottom:8px;">Paste notes about your clothes</div>
+        <textarea id="ingestInput" placeholder="Example: baby blue oversized hoodie for streetwear, beige linen shirt, slim navy chinos..."></textarea>
+        <div class="row" style="margin-top:12px; margin-bottom:0;">
+          <button class="btn" id="extractBtn" onclick="extractItems()">1. Preview Items</button>
+          <button class="btn btn-secondary" id="saveAllBtn" onclick="saveExtractedItems()" disabled>2. Save All to Closet</button>
+        </div>
+        <div id="ingestStatus" class="status"></div>
+      </div>
+      <div id="ingestPreview" class="grid"></div>
+    </section>
+
+    <!-- TAB 3: STYLE ME -->
+    <section id="style" class="panel">
+      <div class="card">
+        <div class="item-title" style="margin-bottom:8px;">What's the occasion or vibe?</div>
+        <div class="row" style="margin-bottom:0;">
+          <input id="styleQuery" style="flex:1; min-width:220px;" placeholder="e.g. casual coffee run, smart-casual brunch, office meeting..." />
+          <select id="styleFormality">
+            <option value="">Any Formality</option>
+            <option value="casual">Casual</option>
+            <option value="smart-casual">Smart-Casual</option>
+            <option value="formal">Formal</option>
+            <option value="ethnic">Ethnic</option>
+            <option value="gym">Gym</option>
+          </select>
+          <button class="btn" id="styleBtn" onclick="generateOutfits()">Style Me</button>
+        </div>
+        <div id="styleStatus" class="status"></div>
+      </div>
+      <div id="outfitResults"></div>
+    </section>
+  </div>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+    let pendingItems = [];
+
+    function switchTab(name, el) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+      document.getElementById(name).classList.add("active");
+      el.classList.add("active");
+      if (name === "closet") loadCloset();
+    }
+
+    function renderItemCard(item, showDelete = false) {
+      const delBtn = showDelete
+        ? `<button class="btn-danger" onclick="deleteItem(${item.id})">Delete</button>`
+        : "";
+      return `
+        <div class="card item-card cat-${item.category}">
+          <div class="item-top">
+            <div class="item-title">${item.item_name}</div>
+            ${delBtn}
+          </div>
+          <div class="meta">${item.category} · ${item.color_family} · ${item.fit || "regular"} · ${item.fabric || "unknown"}</div>
+          <div>
+            <span class="badge">${item.category}</span>
+            <span class="badge formality">${item.formality}</span>
+          </div>
+        </div>
+      `;
+    }
+      
+
+    async function checkHealth() {
+      const el = document.getElementById("healthStatus");
+      try {
+        const res = await fetch(`${API}/health`, { cache: "no-store" });
+        const data = await res.json();
+        el.classList.remove("offline");
+        el.textContent = `Connected · ${data.items_count ?? data.wardrobe_count ?? "ok"} items`;
+      } catch {
+        el.classList.add("offline");
+        el.textContent = "Offline";
+      }
+    }
+
+    async function loadCloset() {
+      const cat = document.getElementById("filterCategory").value;
+      const form = document.getElementById("filterFormality").value;
+      const params = new URLSearchParams();
+      if (cat) params.append("category", cat);
+      if (form) params.append("formality", form);
+
+      const grid = document.getElementById("closetGrid");
+      grid.innerHTML = `<div class="status">Loading your closet...</div>`;
+
+      const qs = params.toString();
+      const url = qs ? `${API}/wardrobe?${qs}` : `${API}/wardrobe`;
+
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+        }
+        const items = await res.json();
+        if (!items.length) {
+          grid.innerHTML = `<div class="status">No items match this filter yet.</div>`;
+          return;
+        }
+        grid.innerHTML = items.map(i => renderItemCard(i, true)).join("");
+      } catch (e) {
+        grid.innerHTML = `<div class="status error">Error: ${e.message}</div>`;
+      }
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("Delete this item from your closet?")) return;
+      await fetch(`${API}/wardrobe/${id}`, { method: "DELETE" });
+      loadCloset();
+      checkHealth();
+    }
+
+    async function extractItems() {
+      const rawText = document.getElementById("ingestInput").value.trim();
+      const status = document.getElementById("ingestStatus");
+      const preview = document.getElementById("ingestPreview");
+      const saveBtn = document.getElementById("saveAllBtn");
+      if (!rawText) return;
+
+      status.textContent = "Reading your notes...";
+      preview.innerHTML = "";
+      saveBtn.disabled = true;
+
+      try {
+        const res = await fetch(`${API}/wardrobe/ingest`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw_text: rawText })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        pendingItems = data.items || [];
+        status.textContent = `Found ${pendingItems.length} item(s). Review and click "Save All to Closet".`;
+        preview.innerHTML = pendingItems.map(i => renderItemCard(i, false)).join("");
+        saveBtn.disabled = pendingItems.length === 0;
+      } catch (e) {
+        status.innerHTML = `<span class="error">Could not read notes: ${e.message}</span>`;
+      }
+    }
+
+    async function saveExtractedItems() {
+      const status = document.getElementById("ingestStatus");
+      const saveBtn = document.getElementById("saveAllBtn");
+      if (!pendingItems.length) return;
+
+      status.textContent = "Saving to your closet...";
+      saveBtn.disabled = true;
+      try {
+        const res = await fetch(`${API}/wardrobe/ingest/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: pendingItems })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const saved = await res.json();
+        status.textContent = `Saved ${saved.length} item(s) to your closet.`;
+        pendingItems = [];
+        document.getElementById("ingestInput").value = "";
+        checkHealth();
+      } catch (e) {
+        status.innerHTML = `<span class="error">Save failed: ${e.message}</span>`;
+        saveBtn.disabled = false;
+      }
+    }
+
+    async function generateOutfits() {
+      const query = document.getElementById("styleQuery").value.trim();
+      const formality = document.getElementById("styleFormality").value;
+      const status = document.getElementById("styleStatus");
+      const out = document.getElementById("outfitResults");
+      if (!query) return;
+
+      status.textContent = "Putting together your outfits...";
+      out.innerHTML = "";
+
+      const payload = { query, top_k: 6 };
+      if (formality) payload.formality = formality;
+
+      try {
+        const res = await fetch(`${API}/outfits/style/enriched`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        status.textContent = `Generated ${data.outfits.length} outfit(s) for "${data.query}"`;
+        out.innerHTML = data.outfits.map(o => `
+          <div class="card outfit-card">
+            <div class="outfit-header">${o.outfit_name}</div>
+            <div class="reasoning">${o.reasoning}</div>
+            <div class="grid">${o.items.map(i => renderItemCard(i, false)).join("")}</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        status.innerHTML = `<span class="error">Styling failed: ${e.message}</span>`;
+      }
+    }
+
+    checkHealth();
+    loadCloset();
+  </script>
+</body>
+</html>
