@@ -24,6 +24,9 @@
       --ink: #2b2733;
       --muted: #6e6878;
       --danger: #d93f60;
+      --warn-bg: #fff8e1;
+      --warn-border: #ffe082;
+      --warn-ink: #8a5a00;
       --shadow: 0 8px 24px rgba(120, 110, 145, 0.1);
       --shadow-sm: 0 2px 10px rgba(120, 110, 145, 0.08);
     }
@@ -186,6 +189,15 @@
       box-shadow: 0 0 0 3px rgba(249, 168, 190, 0.25);
     }
 
+    input[type="file"] {
+      width: 100%;
+      padding: 18px;
+      border: 2px dashed var(--pink-300);
+      background: var(--pink-50);
+      border-radius: 14px;
+      cursor: pointer;
+    }
+
     textarea {
       width: 100%;
       min-height: 96px;
@@ -203,14 +215,8 @@
       cursor: pointer;
     }
 
-    .btn:hover {
-      filter: brightness(0.98);
-    }
-
-    .btn:disabled {
-      opacity: 0.55;
-      cursor: not-allowed;
-    }
+    .btn:hover { filter: brightness(0.98); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
     .btn-secondary {
       background: linear-gradient(135deg, var(--blue-100), var(--pink-100));
@@ -228,17 +234,27 @@
       cursor: pointer;
     }
 
-    .btn-danger:hover {
-      background: #ffe3ea;
+    .btn-danger:hover { background: #ffe3ea; }
+
+    .btn-ghost {
+      background: var(--blue-50);
+      color: var(--blue-500);
+      border: 1px solid var(--blue-200);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
     }
 
-    .item-card {
-      border-top: 4px solid var(--pink-200);
-    }
+    .btn-ghost:hover { background: var(--blue-100); }
+
+    .item-card { border-top: 4px solid var(--pink-200); }
     .item-card.cat-bottom { border-top-color: var(--blue-200); }
     .item-card.cat-outerwear { border-top-color: #d7ccf5; }
     .item-card.cat-shoes { border-top-color: #ffd9b8; }
     .item-card.cat-accessory { border-top-color: #c2ebe0; }
+    .item-card.is-duplicate { border-top-color: #f59e0b; }
 
     .item-top {
       display: flex;
@@ -253,6 +269,14 @@
       font-size: 1rem;
       color: var(--ink);
       line-height: 1.3;
+    }
+
+    .preview-thumb {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 10px;
     }
 
     .meta {
@@ -279,6 +303,20 @@
       color: var(--pink-500);
     }
 
+    .dup-banner {
+      margin-top: 12px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-ink);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
     .status {
       font-size: 0.9rem;
       font-weight: 500;
@@ -299,6 +337,15 @@
       background: linear-gradient(145deg, rgba(255,255,255,0.95), rgba(242,248,255,0.92));
     }
 
+    .outfit-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
     .outfit-header {
       font-size: 1.15rem;
       font-weight: 700;
@@ -316,6 +363,129 @@
       border-radius: 10px;
       border-left: 3px solid var(--pink-300);
     }
+
+    /* Modals (Duplicate Warning & Edit Item) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(43, 39, 51, 0.35);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: linear-gradient(145deg, rgba(255, 247, 250, 0.98), rgba(242, 248, 255, 0.98));
+      border: 1px solid #fff;
+      border-radius: 20px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(120, 110, 145, 0.25);
+      animation: modalPop 0.18s ease-out;
+    }
+
+    @keyframes modalPop {
+      from { transform: scale(0.95); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--pink-500), var(--blue-500));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .modal-subtitle {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 14px;
+    }
+
+    .modal-dup-list {
+      list-style: none;
+      background: #fff;
+      border: 1px solid var(--pink-200);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 18px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+
+    .modal-dup-list li {
+      font-size: 0.85rem;
+      color: var(--ink);
+      padding: 8px 0;
+      border-bottom: 1px solid var(--blue-50);
+    }
+
+    .modal-dup-list li:last-child {
+      border-bottom: none;
+    }
+
+    .modal-dup-pct {
+      display: inline-block;
+      background: var(--pink-50);
+      border: 1px solid var(--pink-200);
+      color: var(--pink-500);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+    }
+
+    .modal-rename-input {
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      border: 1px solid var(--blue-200);
+      border-radius: 8px;
+      background: var(--blue-50);
+      color: var(--ink);
+    }
+
+    .modal-rename-input:focus {
+      background: #fff;
+      border-color: var(--pink-300);
+    }
+
+    .edit-field {
+      margin-bottom: 10px;
+    }
+
+    .edit-field label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .edit-field input,
+    .edit-field select {
+      width: 100%;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -332,6 +502,7 @@
       <button class="tab active" onclick="switchTab('closet', this)">My Closet</button>
       <button class="tab" onclick="switchTab('ingest', this)">Add Clothes</button>
       <button class="tab" onclick="switchTab('style', this)">Style Me</button>
+      <button class="tab" onclick="switchTab('favorites', this)">Favorites</button>
     </div>
 
     <!-- TAB 1: MY CLOSET -->
@@ -358,10 +529,26 @@
       <div id="closetGrid" class="grid"></div>
     </section>
 
-    <!-- TAB 2: ADD CLOTHES -->
+    <!-- TAB 2: ADD CLOTHES (PHOTO-FIRST + TEXT NOTES) -->
     <section id="ingest" class="panel">
+      <!-- Primary: Bulk Photo Upload -->
       <div class="card">
-        <div class="item-title" style="margin-bottom:8px;">Paste notes about your clothes</div>
+        <div class="item-title" style="margin-bottom:6px;">Upload Outfit Photos</div>
+        <div class="meta" style="margin-bottom:12px;">
+          Select one or more photos. Items that are <b>87% or more similar</b> to something already in your closet will be flagged so you can remove or rename them before saving.
+        </div>
+        <input type="file" id="photoInput" accept="image/*" multiple />
+        <div class="row" style="margin-top:12px; margin-bottom:0;">
+          <button class="btn" id="uploadExtractBtn" onclick="uploadAndExtractPhotos()">1. Extract Clothing Items</button>
+          <button class="btn btn-secondary" id="bulkSaveBtn" onclick="saveBulkItems()" disabled>2. Save All to Closet</button>
+        </div>
+        <div id="photoStatus" class="status"></div>
+      </div>
+      <div id="photoPreviewGrid" class="grid" style="margin-bottom: 22px;"></div>
+
+      <!-- Secondary: Text Notes -->
+      <div class="card">
+        <div class="item-title" style="margin-bottom:8px;">Or paste notes about your clothes</div>
         <textarea id="ingestInput" placeholder="Example: baby blue oversized hoodie for streetwear, beige linen shirt, slim navy chinos..."></textarea>
         <div class="row" style="margin-top:12px; margin-bottom:0;">
           <button class="btn" id="extractBtn" onclick="extractItems()">1. Preview Items</button>
@@ -392,11 +579,91 @@
       </div>
       <div id="outfitResults"></div>
     </section>
+
+    <!-- TAB 4: FAVORITES -->
+    <section id="favorites" class="panel">
+      <div class="row" style="justify-content:space-between; margin-bottom:16px;">
+        <div class="item-title">Saved Outfits</div>
+        <button class="btn btn-secondary" onclick="loadFavorites()">Refresh</button>
+      </div>
+      <div id="favoritesList"></div>
+    </section>
+  </div>
+
+  <!-- Styled Duplicate Warning Modal with Rename Input -->
+  <div id="dupModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-title">Possible Duplicate(s) Found</div>
+      <div class="modal-subtitle">
+        You still have item(s) in your list that are <b>87% or more similar</b> to pieces already in your closet. Rename them below if they're different pieces, or go back and remove them.
+      </div>
+      <ul id="dupModalList" class="modal-dup-list"></ul>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeDupModal()">Go Back &amp; Remove</button>
+        <button type="button" class="btn" onclick="confirmSaveWithDuplicates()">Save Anyway</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Closet Item Modal -->
+  <div id="editModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-title">Edit Closet Item</div>
+      <input type="hidden" id="editItemId" />
+      <div class="edit-field">
+        <label>Item Name</label>
+        <input type="text" id="editItemName" />
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <div class="edit-field" style="flex:1;">
+          <label>Category</label>
+          <select id="editCategory">
+            <option value="top">Top</option>
+            <option value="bottom">Bottom</option>
+            <option value="outerwear">Outerwear</option>
+            <option value="shoes">Shoes</option>
+            <option value="accessory">Accessory</option>
+          </select>
+        </div>
+        <div class="edit-field" style="flex:1;">
+          <label>Formality</label>
+          <select id="editFormality">
+            <option value="casual">Casual</option>
+            <option value="smart-casual">Smart-Casual</option>
+            <option value="formal">Formal</option>
+            <option value="ethnic">Ethnic</option>
+            <option value="gym">Gym</option>
+          </select>
+        </div>
+      </div>
+      <div class="row" style="margin-bottom:0;">
+        <div class="edit-field" style="flex:1;">
+          <label>Color Family</label>
+          <input type="text" id="editColor" />
+        </div>
+        <div class="edit-field" style="flex:1;">
+          <label>Fit</label>
+          <input type="text" id="editFit" />
+        </div>
+      </div>
+      <div class="edit-field">
+        <label>Fabric</label>
+        <input type="text" id="editFabric" />
+      </div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <button type="button" class="btn btn-secondary" onclick="closeEditModal()">Cancel</button>
+        <button type="button" class="btn" onclick="submitEditItem()">Save Changes</button>
+      </div>
+    </div>
   </div>
 
   <script>
     const API = "http://127.0.0.1:8000";
     let pendingItems = [];
+    let pendingPhotoItems = [];
+    let closetCache = [];
+    let lastGeneratedOutfits = [];
+    let lastStyleQuery = "";
 
     function switchTab(name, el) {
       document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
@@ -404,17 +671,25 @@
       document.getElementById(name).classList.add("active");
       el.classList.add("active");
       if (name === "closet") loadCloset();
+      if (name === "favorites") loadFavorites();
     }
 
-    function renderItemCard(item, showDelete = false) {
-      const delBtn = showDelete
-        ? `<button class="btn-danger" onclick="deleteItem(${item.id})">Delete</button>`
+    function renderItemCard(item, showActions = false) {
+      const thumb = item.image_url
+        ? `<img src="${item.image_url}" alt="${item.item_name}" class="preview-thumb" />`
+        : "";
+      const actions = showActions
+        ? `<div style="display:flex; gap:6px;">
+             <button class="btn-ghost" onclick="openEditModal(${item.id})">Edit</button>
+             <button class="btn-danger" onclick="deleteItem(${item.id})">Delete</button>
+           </div>`
         : "";
       return `
         <div class="card item-card cat-${item.category}">
+          ${thumb}
           <div class="item-top">
             <div class="item-title">${item.item_name}</div>
-            ${delBtn}
+            ${actions}
           </div>
           <div class="meta">${item.category} · ${item.color_family} · ${item.fit || "regular"} · ${item.fabric || "unknown"}</div>
           <div>
@@ -424,7 +699,219 @@
         </div>
       `;
     }
-      
+
+    function renderPhotoPreview() {
+      const grid = document.getElementById("photoPreviewGrid");
+      const saveBtn = document.getElementById("bulkSaveBtn");
+
+      if (!pendingPhotoItems.length) {
+        grid.innerHTML = "";
+        saveBtn.disabled = true;
+        saveBtn.textContent = "2. Save All to Closet";
+        return;
+      }
+
+      grid.innerHTML = pendingPhotoItems.map((item, idx) => {
+        const isDup = Boolean(item.duplicate_match);
+        const pct = isDup ? Math.round(item.duplicate_match.similarity * 100) : 0;
+
+        // Only show warning & Remove button when similarity >= 87% (duplicate_match != null)
+        const dupHtml = isDup
+          ? `<div class="dup-banner">
+               <span>⚠️ <b>${pct}%</b> similar to <b>${item.duplicate_match.item_name}</b></span>
+               <button type="button" class="btn-danger" onclick="removePhotoItem(${idx})">Remove</button>
+             </div>`
+          : "";
+
+        return `
+          <div class="card item-card cat-${item.category} ${isDup ? "is-duplicate" : ""}">
+            ${item.image_url ? `<img src="${item.image_url}" alt="${item.item_name}" class="preview-thumb" />` : ""}
+            <div class="item-top">
+              <div class="item-title">${item.item_name}</div>
+            </div>
+            <div class="meta">${item.category} · ${item.color_family} · ${item.fit || "regular"} · ${item.fabric || "unknown"}</div>
+            <div>
+              <span class="badge">${item.category}</span>
+              <span class="badge formality">${item.formality}</span>
+            </div>
+            ${dupHtml}
+          </div>
+        `;
+      }).join("");
+
+      saveBtn.disabled = false;
+      saveBtn.textContent = `2. Save ${pendingPhotoItems.length} Item(s) to Closet`;
+    }
+
+    function removePhotoItem(index) {
+      pendingPhotoItems.splice(index, 1);
+      renderPhotoPreview();
+      const status = document.getElementById("photoStatus");
+      status.textContent = pendingPhotoItems.length
+        ? `${pendingPhotoItems.length} item(s) ready to save.`
+        : "All extracted items removed.";
+    }
+
+    async function uploadAndExtractPhotos() {
+      const input = document.getElementById("photoInput");
+      const status = document.getElementById("photoStatus");
+      const extractBtn = document.getElementById("uploadExtractBtn");
+      const saveBtn = document.getElementById("bulkSaveBtn");
+
+      if (!input.files.length) {
+        status.innerHTML = `<span class="error">Please select at least one photo first.</span>`;
+        return;
+      }
+
+      const formData = new FormData();
+      for (const file of input.files) {
+        formData.append("files", file);
+      }
+
+      extractBtn.disabled = true;
+      saveBtn.disabled = true;
+      pendingPhotoItems = [];
+      renderPhotoPreview();
+      status.textContent = `Uploading & extracting items from ${input.files.length} photo(s)...`;
+
+      try {
+        const res = await fetch(`${API}/wardrobe/bulk-upload`, {
+          method: "POST",
+          body: formData
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+
+        let dupCount = 0;
+        let skippedPhotos = 0;
+
+        for (const r of data.results || []) {
+          if (r.status === "skipped_exact_duplicate") {
+            skippedPhotos++;
+            continue;
+          }
+          if (r.status === "extracted" && Array.isArray(r.items)) {
+            for (const item of r.items) {
+              if (item.duplicate_match) dupCount++;
+              pendingPhotoItems.push({
+                ...item,
+                image_url: r.image_url,
+                image_hash: r.image_hash
+              });
+            }
+          }
+        }
+
+        renderPhotoPreview();
+
+        if (!pendingPhotoItems.length) {
+          status.textContent = skippedPhotos
+            ? `Skipped ${skippedPhotos} exact duplicate photo(s). No new items found.`
+            : "No clothing items could be extracted from those photos.";
+        } else {
+          const dupNote = dupCount
+            ? ` (${dupCount} flagged as ≥87% similar — review, rename, or remove before saving.)`
+            : "";
+          status.textContent = `Found ${pendingPhotoItems.length} item(s).${dupNote}`;
+        }
+      } catch (e) {
+        status.innerHTML = `<span class="error">Upload failed: ${e.message}</span>`;
+      } finally {
+        extractBtn.disabled = false;
+      }
+    }
+
+    function openDupModal(remainingDuplicates) {
+      const listEl = document.getElementById("dupModalList");
+      listEl.innerHTML = remainingDuplicates.map(item => {
+        const idx = pendingPhotoItems.indexOf(item);
+        const pct = Math.round(item.duplicate_match.similarity * 100);
+        const isExactSameName =
+          item.item_name.trim().toLowerCase() ===
+          item.duplicate_match.item_name.trim().toLowerCase();
+        const suggestedName = isExactSameName
+          ? `${item.item_name} (2)`
+          : item.item_name;
+
+        return `
+          <li>
+            <div>
+              <b>${item.item_name}</b>
+              <span class="modal-dup-pct">${pct}% match</span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--muted); margin-top:2px;">
+              Similar to "${item.duplicate_match.item_name}" in your closet
+            </div>
+            <input
+              type="text"
+              class="modal-rename-input"
+              data-item-index="${idx}"
+              value="${suggestedName.replace(/"/g, "&quot;")}"
+              placeholder="Give this piece a unique name..."
+            />
+          </li>
+        `;
+      }).join("");
+      document.getElementById("dupModal").classList.add("open");
+    }
+
+    function closeDupModal() {
+      document.getElementById("dupModal").classList.remove("open");
+    }
+
+    function confirmSaveWithDuplicates() {
+      document.querySelectorAll("#dupModalList .modal-rename-input").forEach(input => {
+        const idx = Number(input.dataset.itemIndex);
+        const newName = input.value.trim();
+        if (newName && pendingPhotoItems[idx]) {
+          pendingPhotoItems[idx].item_name = newName;
+        }
+      });
+
+      closeDupModal();
+      executeBulkSave();
+    }
+
+    function saveBulkItems() {
+      if (!pendingPhotoItems.length) return;
+
+      const remainingDuplicates = pendingPhotoItems.filter(item => item.duplicate_match);
+      if (remainingDuplicates.length > 0) {
+        openDupModal(remainingDuplicates);
+        return;
+      }
+
+      executeBulkSave();
+    }
+
+    async function executeBulkSave() {
+      const status = document.getElementById("photoStatus");
+      const saveBtn = document.getElementById("bulkSaveBtn");
+      if (!pendingPhotoItems.length) return;
+
+      saveBtn.disabled = true;
+      status.textContent = `Saving ${pendingPhotoItems.length} item(s) to your closet...`;
+
+      const payloadItems = pendingPhotoItems.map(({ duplicate_match, ...rest }) => rest);
+
+      try {
+        const res = await fetch(`${API}/wardrobe/bulk-save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: payloadItems })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        const data = await res.json();
+        status.textContent = `Saved ${data.saved_count} item(s) to your closet!`;
+        pendingPhotoItems = [];
+        document.getElementById("photoInput").value = "";
+        renderPhotoPreview();
+        checkHealth();
+      } catch (e) {
+        status.innerHTML = `<span class="error">Save failed: ${e.message}</span>`;
+        saveBtn.disabled = false;
+      }
+    }
 
     async function checkHealth() {
       const el = document.getElementById("healthStatus");
@@ -458,6 +945,7 @@
           throw new Error(`HTTP ${res.status}: ${await res.text()}`);
         }
         const items = await res.json();
+        closetCache = items;
         if (!items.length) {
           grid.innerHTML = `<div class="status">No items match this filter yet.</div>`;
           return;
@@ -466,6 +954,46 @@
       } catch (e) {
         grid.innerHTML = `<div class="status error">Error: ${e.message}</div>`;
       }
+    }
+
+    function openEditModal(id) {
+      const item = closetCache.find(i => i.id === id);
+      if (!item) return;
+      document.getElementById("editItemId").value = item.id;
+      document.getElementById("editItemName").value = item.item_name || "";
+      document.getElementById("editCategory").value = item.category || "top";
+      document.getElementById("editFormality").value = item.formality || "casual";
+      document.getElementById("editColor").value = item.color_family || "";
+      document.getElementById("editFit").value = item.fit || "";
+      document.getElementById("editFabric").value = item.fabric || "";
+      document.getElementById("editModal").classList.add("open");
+    }
+
+    function closeEditModal() {
+      document.getElementById("editModal").classList.remove("open");
+    }
+
+    async function submitEditItem() {
+      const id = document.getElementById("editItemId").value;
+      const payload = {
+        item_name: document.getElementById("editItemName").value.trim(),
+        category: document.getElementById("editCategory").value,
+        formality: document.getElementById("editFormality").value,
+        color_family: document.getElementById("editColor").value.trim(),
+        fit: document.getElementById("editFit").value.trim(),
+        fabric: document.getElementById("editFabric").value.trim()
+      };
+      const res = await fetch(`${API}/wardrobe/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        alert("Update failed: " + await res.text());
+        return;
+      }
+      closeEditModal();
+      loadCloset();
     }
 
     async function deleteItem(id) {
@@ -549,10 +1077,15 @@
         });
         if (!res.ok) throw new Error(await res.text());
         const data = await res.json();
-        status.textContent = `Generated ${data.outfits.length} outfit(s) for "${data.query}"`;
-        out.innerHTML = data.outfits.map(o => `
+        lastGeneratedOutfits = data.outfits || [];
+        lastStyleQuery = data.query || query;
+        status.textContent = `Generated ${lastGeneratedOutfits.length} outfit(s) for "${lastStyleQuery}"`;
+        out.innerHTML = lastGeneratedOutfits.map((o, idx) => `
           <div class="card outfit-card">
-            <div class="outfit-header">${o.outfit_name}</div>
+            <div class="outfit-top-row">
+              <div class="outfit-header" style="margin-bottom:0;">${o.outfit_name}</div>
+              <button class="btn-secondary" style="padding:6px 12px; font-size:0.8rem;" onclick="saveOutfitToFavorites(${idx}, this)">Save Outfit</button>
+            </div>
             <div class="reasoning">${o.reasoning}</div>
             <div class="grid">${o.items.map(i => renderItemCard(i, false)).join("")}</div>
           </div>
@@ -560,6 +1093,64 @@
       } catch (e) {
         status.innerHTML = `<span class="error">Styling failed: ${e.message}</span>`;
       }
+    }
+
+    async function saveOutfitToFavorites(idx, btn) {
+      const o = lastGeneratedOutfits[idx];
+      if (!o) return;
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+      try {
+        const res = await fetch(`${API}/outfits/save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            outfit_name: o.outfit_name,
+            reasoning: o.reasoning,
+            query: lastStyleQuery,
+            items: o.items
+          })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        btn.textContent = "Saved!";
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "Save Outfit";
+        alert("Failed to save outfit: " + e.message);
+      }
+    }
+
+    async function loadFavorites() {
+      const container = document.getElementById("favoritesList");
+      container.innerHTML = `<div class="status">Loading saved outfits...</div>`;
+      try {
+        const res = await fetch(`${API}/outfits/saved`, { cache: "no-store" });
+        if (!res.ok) throw new Error(await res.text());
+        const outfits = await res.json();
+        if (!outfits.length) {
+          container.innerHTML = `<div class="status">No saved outfits yet. Generate one in "Style Me" and click Save Outfit!</div>`;
+          return;
+        }
+        container.innerHTML = outfits.map(o => `
+          <div class="card outfit-card">
+            <div class="outfit-top-row">
+              <div class="outfit-header" style="margin-bottom:0;">${o.outfit_name}</div>
+              <button class="btn-danger" onclick="deleteFavorite(${o.id})">Remove</button>
+            </div>
+            ${o.query ? `<div class="meta">Prompt: "${o.query}"</div>` : ""}
+            <div class="reasoning">${o.reasoning || ""}</div>
+            <div class="grid">${(o.items || []).map(i => renderItemCard(i, false)).join("")}</div>
+          </div>
+        `).join("");
+      } catch (e) {
+        container.innerHTML = `<div class="status error">Error: ${e.message}</div>`;
+      }
+    }
+
+    async function deleteFavorite(id) {
+      if (!confirm("Remove this outfit from Favorites?")) return;
+      await fetch(`${API}/outfits/saved/${id}`, { method: "DELETE" });
+      loadFavorites();
     }
 
     checkHealth();

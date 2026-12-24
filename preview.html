@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Capsule Wardrobe — Bulk Upload & Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-stone-50 text-stone-900 min-h-screen p-6 md:p-10">
+  <div class="max-w-5xl mx-auto space-y-8">
+    <!-- Header -->
+    <div>
+      <h1 class="text-3xl font-bold tracking-tight">Add to Wardrobe</h1>
+      <p class="text-stone-500 mt-1">
+        Upload outfit photos. AI extracts each piece—review, tweak any details, and save.
+      </p>
+    </div>
+
+    <!-- Upload Dropzone -->
+    <div class="bg-white border-2 border-dashed border-stone-300 rounded-2xl p-8 text-center shadow-sm">
+      <input
+        id="fileInput"
+        type="file"
+        accept="image/*"
+        multiple
+        class="hidden"
+      />
+      <label
+        for="fileInput"
+        class="cursor-pointer inline-flex flex-col items-center gap-2"
+      >
+        <span class="px-5 py-2.5 bg-stone-900 text-white rounded-xl font-medium hover:bg-stone-800 transition">
+          Select Outfit Photos
+        </span>
+        <span id="fileCount" class="text-sm text-stone-500">PNG, JPG, or WEBP (multiple allowed)</span>
+      </label>
+
+      <div class="mt-4">
+        <button
+          id="extractBtn"
+          onclick="uploadAndExtract()"
+          disabled
+          class="px-6 py-2.5 bg-emerald-600 text-white rounded-xl font-medium disabled:opacity-40 hover:bg-emerald-700 transition"
+        >
+          Extract Clothing Items
+        </button>
+      </div>
+    </div>
+
+    <!-- Status / Warnings -->
+    <div id="statusBox" class="hidden rounded-xl p-4 text-sm font-medium"></div>
+
+    <!-- Editable Preview Cards -->
+    <div id="previewSection" class="hidden space-y-6">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xl font-semibold">
+          Preview & Edit (<span id="previewCount">0</span> items)
+        </h2>
+        <button
+          id="saveAllBtn"
+          onclick="saveAllItems()"
+          class="px-6 py-2.5 bg-stone-900 text-white rounded-xl font-medium hover:bg-stone-800 transition"
+        >
+          Save All to Wardrobe
+        </button>
+      </div>
+
+      <div id="cardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+    let draftItems = [];
+
+    const fileInput = document.getElementById("fileInput");
+    const fileCount = document.getElementById("fileCount");
+    const extractBtn = document.getElementById("extractBtn");
+    const statusBox = document.getElementById("statusBox");
+    const previewSection = document.getElementById("previewSection");
+    const previewCount = document.getElementById("previewCount");
+    const cardsGrid = document.getElementById("cardsGrid");
+
+    fileInput.addEventListener("change", () => {
+      const count = fileInput.files.length;
+      fileCount.textContent = count > 0 ? `${count} photo(s) selected` : "PNG, JPG, or WEBP (multiple allowed)";
+      extractBtn.disabled = count === 0;
+    });
+
+    function showStatus(message, type = "info") {
+      const styles = {
+        info: "bg-blue-50 text-blue-800 border border-blue-200",
+        success: "bg-emerald-50 text-emerald-800 border border-emerald-200",
+        warning: "bg-amber-50 text-amber-800 border border-amber-200",
+        error: "bg-red-50 text-red-800 border border-red-200",
+      };
+      statusBox.className = `rounded-xl p-4 text-sm font-medium ${styles[type]}`;
+      statusBox.innerHTML = message;
+      statusBox.classList.remove("hidden");
+    }
+
+    async function uploadAndExtract() {
+      const files = fileInput.files;
+      if (!files.length) return;
+
+      extractBtn.disabled = true;
+      extractBtn.textContent = "Analyzing photos...";
+      showStatus("Uploading to Cloudinary and running Groq Vision...", "info");
+
+      const formData = new FormData();
+      for (const file of files) {
+        formData.append("files", file);
+      }
+
+      try {
+        const res = await fetch(`${API_BASE}/wardrobe/bulk-upload`, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await res.json();
+
+        draftItems = [];
+        for (const result of data.results || []) {
+          if (result.status === "extracted" && result.items) {
+            for (const item of result.items) {
+              draftItems.push({
+                ...item,
+                image_url: result.image_url,
+                image_hash: result.image_hash,
+              });
+            }
+          }
+        }
+
+        renderCards();
+        showStatus(`Extracted ${draftItems.length} item(s). Review and tweak below before saving.`, "success");
+      } catch (err) {
+        showStatus(`Upload failed: ${err.message}`, "error");
+      } finally {
+        extractBtn.disabled = false;
+        extractBtn.textContent = "Extract Clothing Items";
+      }
+    }
+
+    function updateField(index, field, value) {
+      if (field === "aesthetic_tags") {
+        draftItems[index][field] = value.split(",").map(t => t.trim().toLowerCase()).filter(Boolean);
+      } else {
+        draftItems[index][field] = value;
+      }
+    }
+
+    function removeCard(index) {
+      draftItems.splice(index, 1);
+      renderCards();
+    }
+
+    function renderCards() {
+      previewCount.textContent = draftItems.length;
+      if (draftItems.length === 0) {
+        previewSection.classList.add("hidden");
+        return;
+      }
+
+      previewSection.classList.remove("hidden");
+      cardsGrid.innerHTML = draftItems.map((item, i) => `
+        <div class="bg-white border border-stone-200 rounded-2xl p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <img src="${item.image_url}" alt="outfit" class="w-16 h-16 object-cover rounded-xl border border-stone-200 shrink-0" />
+            <div class="flex-1">
+              <label class="text-xs font-medium text-stone-500">Item Name</label>
+              <input
+                type="text"
+                value="${item.item_name}"
+                oninput="updateField(${i}, 'item_name', this.value)"
+                class="w-full mt-0.5 px-2.5 py-1.5 text-sm border border-stone-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-stone-900"
+              />
+            </div>
+            <button
+              onclick="removeCard(${i})"
+              class="text-xs text-red-600 hover:text-red-800 font-medium px-2 py-1 rounded-lg hover:bg-red-50"
+            >
+              Remove
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 text-sm">
+            <div>
+              <label class="text-xs text-stone-500">Category</label>
+              <select
+                onchange="updateField(${i}, 'category', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg bg-white"
+              >
+                ${["top", "bottom", "outerwear", "shoes", "accessory"].map(c =>
+                  `<option value="${c}" ${item.category === c ? "selected" : ""}>${c}</option>`
+                ).join("")}
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs text-stone-500">Color</label>
+              <input
+                type="text"
+                value="${item.color_family}"
+                oninput="updateField(${i}, 'color_family', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label class="text-xs text-stone-500">Fit</label>
+              <select
+                onchange="updateField(${i}, 'fit', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg bg-white"
+              >
+                ${["slim", "regular", "relaxed", "oversized"].map(f =>
+                  `<option value="${f}" ${item.fit === f ? "selected" : ""}>${f}</option>`
+                ).join("")}
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs text-stone-500">Fabric</label>
+              <input
+                type="text"
+                value="${item.fabric}"
+                oninput="updateField(${i}, 'fabric', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg"
+              />
+            </div>
+
+            <div>
+              <label class="text-xs text-stone-500">Formality</label>
+              <select
+                onchange="updateField(${i}, 'formality', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg bg-white"
+              >
+                ${["casual", "smart-casual", "formal", "ethnic", "gym"].map(fm =>
+                  `<option value="${fm}" ${item.formality === fm ? "selected" : ""}>${fm}</option>`
+                ).join("")}
+              </select>
+            </div>
+
+            <div>
+              <label class="text-xs text-stone-500">Tags (comma-separated)</label>
+              <input
+                type="text"
+                value="${(item.aesthetic_tags || []).join(', ')}"
+                oninput="updateField(${i}, 'aesthetic_tags', this.value)"
+                class="w-full mt-0.5 px-2 py-1.5 border border-stone-300 rounded-lg"
+              />
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    async function saveAllItems() {
+      const btn = document.getElementById("saveAllBtn");
+      btn.disabled = true;
+      btn.textContent = "Saving...";
+
+      try {
+        const res = await fetch(`${API_BASE}/wardrobe/bulk-save`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: draftItems }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Save failed");
+
+        let msg = `Saved ${data.saved_count} item(s) to PostgreSQL!`;
+        if (data.near_duplicate_warnings?.length) {
+          const warnList = data.near_duplicate_warnings
+            .map(w => `• "${w.item_name}" is ${Math.round(w.similarity * 100)}% similar to "${w.similar_to}"`)
+            .join("<br>");
+          showStatus(`${msg}<br><br><strong>Near-duplicate warnings:</strong><br>${warnList}`, "warning");
+        } else {
+          showStatus(msg, "success");
+        }
+
+        draftItems = [];
+        renderCards();
+      } catch (err) {
+        showStatus(`Save failed: ${err.message}`, "error");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Save All to Wardrobe";
+      }
+    }
+  </script>
+</body>
+</html>
