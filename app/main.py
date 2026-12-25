@@ -1,17 +1,19 @@
 from dotenv import load_dotenv
 load_dotenv(override=True)
 
-from typing import List, Optional
-from fastapi import FastAPI, HTTPException, Query, UploadFile, File
+import json
+import hashlib
+from typing import Any, List, Optional
+
+import cloudinary.uploader
+from fastapi import FastAPI, File, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-import hashlib
-import cloudinary.uploader
 
-from app.schemas import ClothingItemCreate, ClothingItemResponse, Category, Formality
 from app.db import get_connection
-from services.extractor import WardrobeBatchExtract, extract_wardrobe_items
+from app.schemas import Category, ClothingItemCreate, ClothingItemResponse, Formality
 from services.embedder import embed_item, embed_text
+from services.extractor import WardrobeBatchExtract, extract_wardrobe_items
 from services.stylist import OutfitPlanResponse, generate_outfits
 from services.vision_extractor import extract_clothing_from_image
 
@@ -38,7 +40,10 @@ def list_wardrobe(
     category: Optional[Category] = Query(default=None),
     formality: Optional[Formality] = Query(default=None),
 ):
-    query = "SELECT id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags FROM wardrobe_items WHERE TRUE"
+    query = (
+        "SELECT id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url "
+        "FROM wardrobe_items WHERE TRUE"
+    )
     params = []
 
     if category:
@@ -65,7 +70,7 @@ def add_item(item: ClothingItemCreate):
             (item_name, category, color_family, fit, fabric, formality, aesthetic_tags, embedding)
         VALUES
             (%s, %s, %s, %s, %s, %s, %s, %s::vector)
-        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags
+        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url
     """
     with get_connection() as conn:
         new_item = conn.execute(
@@ -144,7 +149,7 @@ def recommend_outfits(payload: OutfitRecommendRequest):
 
     sql = """
         SELECT
-            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags,
+            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url,
             ROUND((1 - (embedding <=> %s::vector))::numeric, 4)::float AS similarity_score
         FROM wardrobe_items
         WHERE embedding IS NOT NULL
@@ -181,7 +186,7 @@ def style_outfits(payload: OutfitStyleRequest):
 
     sql = """
         SELECT
-            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags,
+            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url,
             ROUND((1 - (embedding <=> %s::vector))::numeric, 4)::float AS similarity_score
         FROM wardrobe_items
         WHERE embedding IS NOT NULL
@@ -231,7 +236,7 @@ def save_ingested_wardrobe(payload: WardrobeBatchExtract):
             (item_name, category, color_family, fit, fabric, formality, aesthetic_tags, embedding)
         VALUES
             (%s, %s, %s, %s, %s, %s, %s, %s::vector)
-        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags
+        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url
     """
 
     saved_items = []
@@ -275,7 +280,7 @@ def update_item(item_id: int, item: ClothingItemCreate):
             aesthetic_tags = %s,
             embedding = %s::vector
         WHERE id = %s
-        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags
+        RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url
     """
     with get_connection() as conn:
         updated = conn.execute(
@@ -318,7 +323,7 @@ def style_outfits_enriched(payload: OutfitStyleRequest):
 
     sql = """
         SELECT
-            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags,
+            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url,
             ROUND((1 - (embedding <=> %s::vector))::numeric, 4)::float AS similarity_score
         FROM wardrobe_items
         WHERE embedding IS NOT NULL
@@ -517,11 +522,7 @@ def bulk_save_wardrobe(payload: BulkSaveRequest):
     }
 
 
-import json
-from typing import Optional, List, Any
-from pydantic import BaseModel
-
-# ---------- 1. EDIT ITEM MODEL & ENDPOINT ----------
+# ---------- 1. EDIT ITEM MODEL & ENDPOINT (PATCH) ----------
 class WardrobeItemUpdate(BaseModel):
     item_name: Optional[str] = None
     category: Optional[str] = None
@@ -530,31 +531,36 @@ class WardrobeItemUpdate(BaseModel):
     fabric: Optional[str] = None
     formality: Optional[str] = None
 
+
 @app.patch("/wardrobe/{item_id}")
 def update_wardrobe_item(item_id: int, payload: WardrobeItemUpdate):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            "SELECT item_name, category, color_family, fit, fabric, formality FROM wardrobe_items WHERE id = %s",
+    with get_connection() as conn:
+        existing = conn.execute(
+            """
+            SELECT item_name, category, color_family, fit, fabric, formality, aesthetic_tags
+            FROM wardrobe_items
+            WHERE id = %s
+            """,
             (item_id,),
-        )
-        existing = cur.fetchone()
+        ).fetchone()
+
         if not existing:
             raise HTTPException(status_code=404, detail="Item not found")
 
-        updated_name = payload.item_name if payload.item_name is not None else existing[0]
-        updated_cat = payload.category if payload.category is not None else existing[1]
-        updated_color = payload.color_family if payload.color_family is not None else existing[2]
-        updated_fit = payload.fit if payload.fit is not None else existing[3]
-        updated_fabric = payload.fabric if payload.fabric is not None else existing[4]
-        updated_formality = payload.formality if payload.formality is not None else existing[5]
+        updated_item = {
+            "item_name": payload.item_name if payload.item_name is not None else existing["item_name"],
+            "category": payload.category if payload.category is not None else existing["category"],
+            "color_family": payload.color_family if payload.color_family is not None else existing["color_family"],
+            "fit": payload.fit if payload.fit is not None else existing["fit"],
+            "fabric": payload.fabric if payload.fabric is not None else existing["fabric"],
+            "formality": payload.formality if payload.formality is not None else existing["formality"],
+            "aesthetic_tags": existing["aesthetic_tags"] or [],
+        }
 
-        # Re-generate embedding so semantic search & styling stay accurate
-        embed_text = f"{updated_name} {updated_cat} {updated_color} {updated_fit or ''} {updated_fabric or ''} {updated_formality}"
-        new_embedding = get_embedding(embed_text)
+        vector = embed_item(updated_item)
+        vector_str = "[" + ",".join(str(x) for x in vector) + "]"
 
-        cur.execute(
+        row = conn.execute(
             """
             UPDATE wardrobe_items
             SET item_name = %s,
@@ -563,30 +569,24 @@ def update_wardrobe_item(item_id: int, payload: WardrobeItemUpdate):
                 fit = %s,
                 fabric = %s,
                 formality = %s,
-                embedding = %s
+                embedding = %s::vector
             WHERE id = %s
-            RETURNING id, item_name, category, color_family, fit, fabric, formality, image_url
+            RETURNING id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url
             """,
             (
-                updated_name, updated_cat, updated_color, updated_fit,
-                updated_fabric, updated_formality, new_embedding, item_id,
+                updated_item["item_name"],
+                updated_item["category"],
+                updated_item["color_family"],
+                updated_item["fit"],
+                updated_item["fabric"],
+                updated_item["formality"],
+                vector_str,
+                item_id,
             ),
-        )
-        row = cur.fetchone()
+        ).fetchone()
         conn.commit()
-        return {
-            "id": row[0],
-            "item_name": row[1],
-            "category": row[2],
-            "color_family": row[3],
-            "fit": row[4],
-            "fabric": row[5],
-            "formality": row[6],
-            "image_url": row[7],
-        }
-    finally:
-        cur.close()
-        conn.close()
+
+    return row
 
 
 # ---------- 2. SAVE & FAVORITE OUTFITS ----------
@@ -596,15 +596,14 @@ class SavedOutfitCreate(BaseModel):
     query: Optional[str] = ""
     items: List[Any]
 
-@app.post("/outfits/save")
+
+@app.post("/outfits/save", status_code=201)
 def save_outfit(payload: SavedOutfitCreate):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute(
+    with get_connection() as conn:
+        row = conn.execute(
             """
             INSERT INTO saved_outfits (outfit_name, reasoning, query, items_json)
-            VALUES (%s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s::jsonb)
             RETURNING id, outfit_name, reasoning, query, items_json, created_at
             """,
             (
@@ -613,53 +612,52 @@ def save_outfit(payload: SavedOutfitCreate):
                 payload.query,
                 json.dumps(payload.items),
             ),
-        )
-        row = cur.fetchone()
+        ).fetchone()
         conn.commit()
-        return {
-            "id": row[0],
-            "outfit_name": row[1],
-            "reasoning": row[2],
-            "query": row[3],
-            "items": row[4],
-            "created_at": str(row[5]),
-        }
-    finally:
-        cur.close()
-        conn.close()
+
+    return {
+        "id": row["id"],
+        "outfit_name": row["outfit_name"],
+        "reasoning": row["reasoning"],
+        "query": row["query"],
+        "items": row["items_json"],
+        "created_at": str(row["created_at"]),
+    }
+
 
 @app.get("/outfits/saved")
 def list_saved_outfits():
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute(
-            "SELECT id, outfit_name, reasoning, query, items_json, created_at FROM saved_outfits ORDER BY created_at DESC"
-        )
-        rows = cur.fetchall()
-        return [
-            {
-                "id": r[0],
-                "outfit_name": r[1],
-                "reasoning": r[2],
-                "query": r[3],
-                "items": r[4],
-                "created_at": str(r[5]),
-            }
-            for r in rows
-        ]
-    finally:
-        cur.close()
-        conn.close()
+    with get_connection() as conn:
+        rows = conn.execute(
+            """
+            SELECT id, outfit_name, reasoning, query, items_json, created_at
+            FROM saved_outfits
+            ORDER BY created_at DESC
+            """
+        ).fetchall()
+
+    return [
+        {
+            "id": r["id"],
+            "outfit_name": r["outfit_name"],
+            "reasoning": r["reasoning"],
+            "query": r["query"],
+            "items": r["items_json"],
+            "created_at": str(r["created_at"]),
+        }
+        for r in rows
+    ]
+
 
 @app.delete("/outfits/saved/{outfit_id}")
 def delete_saved_outfit(outfit_id: int):
-    conn = get_db_connection()
-    cur = conn.cursor()
-    try:
-        cur.execute("DELETE FROM saved_outfits WHERE id = %s", (outfit_id,))
+    with get_connection() as conn:
+        deleted = conn.execute(
+            "DELETE FROM saved_outfits WHERE id = %s RETURNING id",
+            (outfit_id,),
+        ).fetchone()
         conn.commit()
-        return {"deleted": outfit_id}
-    finally:
-        cur.close()
-        conn.close()
+
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Saved outfit not found")
+    return {"deleted": outfit_id}

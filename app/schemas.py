@@ -16,3 +16,4 @@ class ClothingItemCreate(BaseModel):
 
 class ClothingItemResponse(ClothingItemCreate):
     id: int
+    image_url: Optional[str] = None
