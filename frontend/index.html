@@ -404,13 +404,70 @@
     .edit-field input, .edit-field select { width: 100%; }
     .modal-actions { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
   </style>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet">
+  <style id="editorial-theme">
+    *{font-style:normal!important}
+    :root{--paper:#fbf9f4;--line:#77717f;--shadow:0 4px 14px rgba(60,50,70,.1);--shadow-sm:var(--shadow)}
+    body{background:var(--paper);position:relative}
+    .container{max-width:1180px;position:relative}
+    header{background:none;border:0;box-shadow:none;backdrop-filter:none;padding:4px 0}
+    header>div:first-child{display:grid;grid-template-columns:64px auto;column-gap:12px;align-items:center}
+    header>div:first-child::before{content:"";grid-row:span 2;height:44px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2064%2044%27%20fill%3D%27none%27%20stroke%3D%27%232b2733%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%3E%3Cpath%20d%3D%27M32%2016v-3c7-2%206-10%200-10-3%200-5%202-5%204M32%2016%204%2034c-3%202-2%206%202%206h52c4%200%205-4%202-6L32%2016%27/%3E%3C/svg%3E") center/contain no-repeat}
+    h1,.outfit-header,.item-title,.modal-title,#outfitResults:not(:empty)::before{font-family:"Playfair Display",Georgia,serif;font-weight:600}
+    h1{font-size:1.8rem;background:none;-webkit-text-fill-color:var(--ink);color:var(--ink)}
+    .subtitle,.reasoning{font-family:"Inter",system-ui,sans-serif;font-size:0.92rem;font-style:normal;color:var(--ink)}
+    .health-pill,.health-pill.offline{background:#efedeb;border:1px solid #bbb6bd;color:var(--ink)}
+    .health-pill.offline{color:var(--danger)}
+    .tabs{display:flex;gap:8px;background:none;box-shadow:none;border:0;border-bottom:4px double var(--pink-300);border-radius:0;padding:6px 0 0;margin-bottom:28px}
+    .tab{background:#fff;color:var(--ink);border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4px #ddd9df}
+    .tab.active{background:linear-gradient(100deg,var(--pink-100),var(--blue-100));color:var(--ink)}
+    .tab::before{margin-right:6px}
+    .tab[onclick*="'closet'"]::before{content:"👕"}.tab[onclick*="'ingest'"]::before{content:"📂"}.tab[onclick*="'style'"]::before{content:"✨"}.tab[onclick*="'favorites'"]::before{content:"💗"}.tab[onclick*="'vision'"]::before{content:"📌"}.tab[onclick*="'shopping'"]::before{content:"🛍️"}.tab[onclick*="'analytics'"]::before{content:"📊"}.tab[onclick*="'travel'"]::before{content:"✈️"}
+    .card,.filter-bar,.dna-box,.suggested-buys-box,.modal-box{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+    .item-card,.mini-card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}
+    .mini-card img{height:140px}
+    .outfit-card{padding:22px}
+    .outfit-header{color:var(--ink);font-size:1.35rem}
+    .badge{border-radius:5px}
+    input,select,textarea{border-radius:8px!important;border:1px solid var(--line)!important;background:#fff}
+    .btn{background:linear-gradient(100deg,var(--pink-100),var(--blue-100));color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow)}
+    .btn-danger{background:#fff0f3;color:var(--danger)}
+    .btn-ghost{background:#fff}
+    .quick-chip,.mode-btn,.board-pill,.anchor-chip{border:1px solid var(--line);border-radius:999px}
+    .mode-btn.active,.board-pill.active{background:var(--pink-100);color:var(--ink)}
+    :focus-visible{outline:2px solid var(--blue-500);outline-offset:2px}
+    .container::before,.container::after{content:"";position:absolute;width:34px;height:34px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2040%2040%27%20fill%3D%27none%27%20stroke%3D%27%238d8794%27%20stroke-width%3D%271.2%27%20stroke-linejoin%3D%27round%27%3E%3Cpath%20d%3D%27M20%202q2%2016%2018%2018-16%202-18%2018-2-16-18-18Q18%2018%2020%202z%27/%3E%3C/svg%3E") center/contain no-repeat;pointer-events:none}
+    .container::before{right:-44px;top:190px}.container::after{left:-46px;top:520px}
+    @media(max-width:1280px){.container::before,.container::after{display:none}}
+    #style>.card:first-child{border:1px dashed var(--line);outline:1px solid var(--line);outline-offset:5px;margin:6px}
+    #outfitResults:not(:empty)::before{content:"Today\2019s curated combinations";display:block;font-size:1.55rem;margin-bottom:16px}
+    @media(min-width:900px){
+      #style.panel.active{display:grid;grid-template-columns:380px minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:32px;align-items:start}
+      #style>.card:first-child{grid-column:1;grid-row:1/span 2}
+      #outfitResults,#suggestedBuysArea{grid-column:2}
+      #stylePromptMode .row{flex-direction:column;align-items:stretch}
+      #styleQuery,#styleFormality{flex:none!important;width:100%;min-width:0!important}
+    }
+  </style>
+
+  <style id="fun-layer">
+    .vibes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .vibes button{border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;background:#fff;color:var(--ink)}
+    .heart{position:fixed;pointer-events:none;z-index:999;animation:burst .9s ease-out forwards}
+    @keyframes burst{to{transform:translate(var(--x),var(--y)) scale(1.5);opacity:0}}
+    @keyframes reveal{from{opacity:0;transform:translateY(14px) rotate(-2deg)}}
+    #outfitResults .item-card{animation:reveal .45s ease-out both}
+    #outfitResults .item-card:nth-child(2){animation-delay:.1s}#outfitResults .item-card:nth-child(3){animation-delay:.2s}#outfitResults .item-card:nth-child(4){animation-delay:.3s}#outfitResults .item-card:nth-child(n+5){animation-delay:.4s}
+    @media(prefers-reduced-motion:reduce){#outfitResults .item-card{animation:none}.heart{display:none}}
+  </style>
 </head>
 <body>
   <div class="container">
     <header>
       <div>
         <h1>Capsule Wardrobe AI</h1>
-        <div class="subtitle">Your closet assistant</div>
+        <div class="subtitle">Your curated personal style assistant</div>
       </div>
       <div class="health-pill" id="healthStatus">Checking status...</div>
     </header>
@@ -501,6 +558,7 @@
             </select>
             <button class="btn" id="styleBtn" onclick="generateOutfits()">Style Me</button>
           </div>
+          <div class="vibes"><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">☕ Coffee run</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">📚 College day</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">💼 Office meeting</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🥂 Smart-casual brunch</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🌙 Date night</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🧶 Cozy day in</button></div>
           <div id="styleStatus" class="status" style="margin-bottom:0;"></div>
         </div>
 
@@ -2369,6 +2427,22 @@
       const tabBtn = document.querySelector(`.tab[onclick*="'${savedTab}'"]`);
       switchTab(savedTab, tabBtn);
     })();
+  </script>
+<script>
+    document.addEventListener("click", e => {
+      if (!e.target.closest('[onclick^="saveFavoriteOutfit"]')) return;
+      for (let i = 0; i < 12; i++) {
+        const h = document.createElement("span");
+        h.className = "heart";
+        h.textContent = ["💖", "💕", "💗"][i % 3];
+        h.style.left = e.clientX + "px";
+        h.style.top = e.clientY + "px";
+        h.style.setProperty("--x", (Math.random() * 160 - 80) + "px");
+        h.style.setProperty("--y", (-30 - Math.random() * 110) + "px");
+        document.body.appendChild(h);
+        setTimeout(() => h.remove(), 900);
+      }
+    });
   </script>
 </body>
 </html>
