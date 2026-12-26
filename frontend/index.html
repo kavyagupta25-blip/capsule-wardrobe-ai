@@ -452,6 +452,7 @@
   </style>
 
   <style id="fun-layer">
+    header>div:first-child{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:14px 22px}
     .vibes{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
     .vibes button{border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;background:#fff;color:var(--ink)}
     .heart{position:fixed;pointer-events:none;z-index:999;animation:burst .9s ease-out forwards}
@@ -460,7 +461,18 @@
     #outfitResults .item-card{animation:reveal .45s ease-out both}
     #outfitResults .item-card:nth-child(2){animation-delay:.1s}#outfitResults .item-card:nth-child(3){animation-delay:.2s}#outfitResults .item-card:nth-child(4){animation-delay:.3s}#outfitResults .item-card:nth-child(n+5){animation-delay:.4s}
     @media(prefers-reduced-motion:reduce){#outfitResults .item-card{animation:none}.heart{display:none}}
-  </style>
+  /* Phase 2 & 3: Fast Rank, Score Breakdown & Feedback Controls */
+.btn-fast-rank { background:#111827; color:#f9fafb; border:1px solid #374151; padding:0.6rem 1.1rem; border-radius:8px; cursor:pointer; font-weight:600; margin-left:0.5rem; }
+.btn-fast-rank:hover { background:#1f2937; }
+.score-badge { display:inline-block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; font-size:0.8rem; font-weight:700; padding:0.2rem 0.55rem; border-radius:999px; margin-left:0.5rem; }
+.score-breakdown { display:flex; flex-wrap:wrap; gap:0.45rem; margin:0.5rem 0 0.75rem; font-size:0.78rem; color:#374151; }
+.score-pill { background:#f3f4f6; border:1px solid #e5e7eb; border-radius:6px; padding:0.18rem 0.5rem; }
+.feedback-row { display:flex; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-top:0.75rem; padding-top:0.65rem; border-top:1px solid #e5e7eb; }
+.btn-fb { background:#fff; border:1px solid #d1d5db; border-radius:6px; padding:0.3rem 0.65rem; font-size:0.82rem; cursor:pointer; transition:all 0.15s ease; }
+.btn-fb:hover { background:#f3f4f6; }
+.btn-fb.sent { background:#eff6ff; border-color:#93c5fd; color:#1d4ed8; font-weight:600; }
+.fb-status { font-size:0.78rem; color:#059669; margin-left:auto; }
+</style>
 </head>
 <body>
   <div class="container">
@@ -557,6 +569,7 @@
               <option value="gym">Gym</option>
             </select>
             <button class="btn" id="styleBtn" onclick="generateOutfits()">Style Me</button>
+            <button type="button" class="btn-fast-rank" id="fastRankBtn" onclick="runFastRank()">⚡ Fast Rank (No LLM)</button>
           </div>
           <div class="vibes"><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">☕ Coffee run</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">📚 College day</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">💼 Office meeting</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🥂 Smart-casual brunch</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🌙 Date night</button><button type="button" onclick="document.getElementById('styleQuery').value=this.textContent.slice(this.textContent.indexOf(' ')+1)">🧶 Cozy day in</button></div>
           <div id="styleStatus" class="status" style="margin-bottom:0;"></div>
@@ -863,23 +876,27 @@
     function getClosetGroup(item) {
       const cat = (item.category || "").toLowerCase();
       const name = (item.item_name || "").toLowerCase();
+      const ethnic = (item.formality || "").toLowerCase() === "ethnic";
+      const has = (...words) => words.some(w => name.includes(w));
+
+      if (has("saree", "sari")) return "Sarees";
+      if (has("lehenga", "ghagra", "chaniya")) return "Lehengas";
+      if ((has("blouse") && ethnic) || has("dupatta", "stole", "shawl", "chunni")) return "Blouses & Dupattas";
+      if (has("kurta", "kurti", "anarkali", "salwar", "churidar", "sharara", "gharara", "suit set", "ethnic set") || (has("suit") && ethnic)) return "Suits & Kurtas";
 
       if (cat === "top") return "Tops";
-      if (cat === "bottom") {
-        if (name.includes("skirt")) return "Skirts";
-        return "Bottoms";
-      }
-      if (cat === "dress" || name.includes("dress") || name.includes("sundress")) return "Dresses";
+      if (cat === "bottom") return has("skirt") ? "Skirts" : "Bottoms";
       if (cat === "outerwear") return "Outerwear";
       if (cat === "shoes" || cat === "footwear") return "Shoes";
       if (cat === "accessory" || cat === "accessories") {
-        if (name.includes("earring") || name.includes("jhumka") || name.includes("stud") || name.includes("hoop")) return "Earrings";
-        if (name.includes("ring")) return "Rings";
-        if (name.includes("bag") || name.includes("tote") || name.includes("clutch") || name.includes("sling") || name.includes("backpack") || name.includes("potli")) return "Bags";
-        if (name.includes("necklace") || name.includes("chain") || name.includes("pendant")) return "Necklaces";
-        if (name.includes("bracelet") || name.includes("bangle")) return "Bracelets";
+        if (has("earring", "jhumka", "stud", "hoop")) return "Earrings";
+        if (has("ring")) return "Rings";
+        if (has("bag", "tote", "clutch", "sling", "backpack", "potli")) return "Bags";
+        if (has("necklace", "chain", "pendant")) return "Necklaces";
+        if (has("bracelet", "bangle")) return "Bracelets";
         return "Accessories";
       }
+      if (cat === "dress" || has("dress", "sundress")) return "Dresses";
       return "Other";
     }
 
@@ -918,6 +935,7 @@
           return;
         }
         const groupOrder = [
+          "Sarees", "Suits & Kurtas", "Lehengas", "Blouses & Dupattas",
           "Tops", "Bottoms", "Skirts", "Dresses", "Outerwear",
           "Shoes", "Bags", "Earrings", "Rings", "Necklaces", "Bracelets", "Accessories", "Other"
         ];
@@ -989,20 +1007,38 @@
         const isDup = Boolean(item.duplicate_match);
         const pct = isDup ? Math.round(item.duplicate_match.similarity * 100) : 0;
         const dupHtml = isDup
-          ? `<div class="dup-banner"><span><b>${pct}%</b> similar to <b>${item.duplicate_match.item_name}</b></span>
-             <button type="button" class="btn-danger" onclick="removePhotoItem(${idx})">Remove</button></div>`
+          ? `<div class="dup-banner"><span><b>${pct}%</b> similar to <b>${item.duplicate_match.item_name}</b></span></div>`
           : "";
         return `
           <div class="card item-card cat-${item.category} ${isDup ? "is-duplicate" : ""}">
             ${item.image_url ? `<img src="${item.image_url}" alt="${item.item_name}" class="preview-thumb" />` : ""}
-            <div class="item-top"><div class="item-title">${item.item_name}</div></div>
-            <div class="meta">${item.category} · ${item.color_family} · ${item.fit || "regular"} · ${item.fabric || "unknown"}</div>
+            <div class="item-top">
+              <input type="text" value="${(item.item_name || "").replace(/"/g, "&quot;")}" oninput="updatePendingPhotoItem(${idx}, 'item_name', this.value)" placeholder="Item name" aria-label="Item name" style="flex:1; min-width:0; padding:6px 8px; font-weight:600; font-size:0.9rem;" />
+              <button type="button" class="btn-danger" onclick="removePhotoItem(${idx})">Remove</button>
+            </div>
+            <div class="row" style="gap:6px; margin-bottom:8px;">
+              <input type="text" value="${(item.color_family || "").replace(/"/g, "&quot;")}" oninput="updatePendingPhotoItem(${idx}, 'color_family', this.value)" placeholder="Color" aria-label="Color" style="flex:1; min-width:0; padding:5px 8px; font-size:0.8rem;" />
+              <input type="text" value="${(item.fabric || "").replace(/"/g, "&quot;")}" oninput="updatePendingPhotoItem(${idx}, 'fabric', this.value)" placeholder="Fabric / pattern" aria-label="Fabric / pattern" style="flex:1; min-width:0; padding:5px 8px; font-size:0.8rem;" />
+            </div>
+            <div class="meta" style="margin-bottom:6px;">${item.category} · ${item.fit || "regular"}</div>
             <div><span class="badge">${item.category}</span><span class="badge formality">${item.formality}</span></div>
             ${dupHtml}
           </div>`;
       }).join("");
       saveBtn.disabled = false;
       saveBtn.textContent = `2. Save ${pendingPhotoItems.length} Item(s) to Closet`;
+    }
+
+    function updatePendingPhotoItem(index, field, value) {
+      if (!pendingPhotoItems[index]) return;
+      pendingPhotoItems[index][field] = value;
+      savePendingState();
+    }
+
+    function updatePendingTextItem(index, field, value) {
+      if (!pendingItems[index]) return;
+      pendingItems[index][field] = value;
+      savePendingState();
     }
 
     function removePhotoItem(index) {
@@ -1104,6 +1140,42 @@
       }
     }
 
+    function renderTextPreview() {
+      savePendingState();
+      const preview = document.getElementById("ingestPreview");
+      const saveBtn = document.getElementById("saveAllBtn");
+      if (!pendingItems.length) {
+        preview.innerHTML = "";
+        saveBtn.disabled = true;
+        saveBtn.textContent = "2. Save All to Closet";
+        return;
+      }
+      preview.innerHTML = pendingItems.map((item, idx) => `
+        <div class="card item-card cat-${item.category}">
+          <div class="item-top">
+              <input type="text" value="${(item.item_name || "").replace(/"/g, "&quot;")}" oninput="updatePendingTextItem(${idx}, 'item_name', this.value)" placeholder="Item name" aria-label="Item name" style="flex:1; min-width:0; padding:6px 8px; font-weight:600; font-size:0.9rem;" />
+              <button type="button" class="btn-danger" onclick="removeTextItem(${idx})">Remove</button>
+            </div>
+            <div class="row" style="gap:6px; margin-bottom:8px;">
+              <input type="text" value="${(item.color_family || "").replace(/"/g, "&quot;")}" oninput="updatePendingTextItem(${idx}, 'color_family', this.value)" placeholder="Color" aria-label="Color" style="flex:1; min-width:0; padding:5px 8px; font-size:0.8rem;" />
+              <input type="text" value="${(item.fabric || "").replace(/"/g, "&quot;")}" oninput="updatePendingTextItem(${idx}, 'fabric', this.value)" placeholder="Fabric / pattern" aria-label="Fabric / pattern" style="flex:1; min-width:0; padding:5px 8px; font-size:0.8rem;" />
+            </div>
+            <div class="meta" style="margin-bottom:6px;">${item.category} · ${item.fit || "regular"}</div>
+          <div><span class="badge">${item.category}</span><span class="badge formality">${item.formality}</span></div>
+        </div>
+      `).join("");
+      saveBtn.disabled = false;
+      saveBtn.textContent = `2. Save ${pendingItems.length} Item(s) to Closet`;
+    }
+
+    function removeTextItem(index) {
+      pendingItems.splice(index, 1);
+      renderTextPreview();
+      document.getElementById("ingestStatus").textContent = pendingItems.length
+        ? `${pendingItems.length} item(s) ready to save.`
+        : "All extracted items removed.";
+    }
+
     async function extractItems() {
       const rawText = document.getElementById("ingestInput").value.trim();
       const status = document.getElementById("ingestStatus");
@@ -1120,9 +1192,7 @@
         if (!res.ok) throw new Error(await res.text());
         const data = await res.json();
         pendingItems = data.items || [];
-        savePendingState();
-        preview.innerHTML = pendingItems.map(i => renderItemCard(i, false)).join("");
-        saveBtn.disabled = !pendingItems.length;
+        renderTextPreview();
         status.textContent = `Extracted ${pendingItems.length} item(s).`;
       } catch (e) {
         status.innerHTML = `<span class="error">Extraction failed: ${e.message}</span>`;
@@ -1141,6 +1211,7 @@
         if (!res.ok) throw new Error(await res.text());
         clearPendingTextState();
         document.getElementById("ingestPreview").innerHTML = "";
+        document.getElementById("saveAllBtn").textContent = "2. Save All to Closet";
         document.getElementById("saveAllBtn").disabled = true;
         status.textContent = "Saved items to your closet!";
         checkHealth();
@@ -1327,6 +1398,77 @@
       }
     }
 
+    // ---------- FAST RANK + FEEDBACK ----------
+    function scoreHtml(outfit) {
+      if (typeof outfit.total_score !== "number") return "";
+      const b = outfit.score_breakdown || {};
+      const pills = [["Occasion", b.occasion], ["Color", b.color ?? b.colour], ["Aesthetic", b.aesthetic], ["Fit", b.fit], ["Preference", b.preference]]
+        .map(([label, v]) => `<span class="score-pill">${label}: ${typeof v === "number" ? Math.round(v * 100) + "%" : "n/a"}</span>`)
+        .join("");
+      return `<div><span class="score-badge" style="margin-left:0;">Match: ${Math.round(outfit.total_score * 100)}%</span></div>
+        <div class="score-breakdown">${pills}</div>`;
+    }
+
+    async function runFastRank() {
+      const query = document.getElementById("styleQuery").value.trim() || "versatile everyday outfit";
+      const out = document.getElementById("outfitResults");
+      const btn = document.getElementById("fastRankBtn");
+      btn.disabled = true;
+      out.innerHTML = `<div class="status">Ranking outfits...</div>`;
+      document.getElementById("suggestedBuysArea").innerHTML = "";
+      try {
+        const res = await fetch(`${API}/outfits/rank`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ query, top_k: 3 })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+        const outfits = Array.isArray(data) ? data : (data.outfits || []);
+        lastStyleQuery = query;
+        outfitItemLocks = {};
+        lastGeneratedOutfits = outfits.map((o, i) => ({ ...o, outfit_name: o.outfit_name || `Ranked Look #${i + 1}` }));
+        if (!outfits.length) {
+          out.innerHTML = `<div class="status">No valid outfit combinations found.</div>`;
+          return;
+        }
+        renderOutfitResults();
+      } catch (e) {
+        lastGeneratedOutfits = [];
+        out.innerHTML = `<div class="status error"></div>`;
+        out.firstChild.textContent = `Fast Rank failed: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function sendOutfitFeedback(btn, idx, action) {
+      const outfit = lastGeneratedOutfits[idx];
+      if (!outfit) return;
+      const row = btn.closest(".feedback-row");
+      const status = row.querySelector(".fb-status");
+      status.textContent = "Saving...";
+      try {
+        const res = await fetch(`${API}/outfits/feedback`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            garment_ids: (outfit.items || []).map(i => i.id),
+            action,
+            context_query: lastStyleQuery || ""
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `HTTP ${res.status}`);
+        row.querySelectorAll(".btn-fb").forEach(b => b.classList.remove("sent"));
+        btn.classList.add("sent");
+        const count = data.preference_profile?.feedback_count;
+        status.textContent = `Saved (${action})${count ? ` · ${count} total signals` : ""}`;
+      } catch (e) {
+        status.textContent = `Error: ${e.message}`;
+      }
+    }
+
     function renderOutfitResults(note = null, suggestedBuys = []) {
       const out = document.getElementById("outfitResults");
       const buysArea = document.getElementById("suggestedBuysArea");
@@ -1343,7 +1485,8 @@
                 <button class="btn btn-secondary" onclick="saveFavoriteOutfit(${idx})">Save to Favorites</button>
               </div>
             </div>
-            <div class="reasoning">${outfit.reasoning}</div>
+            ${scoreHtml(outfit)}
+            <div class="reasoning">${outfit.reasoning || ""}</div>
             <div class="grid">
               ${(outfit.items || []).map(item => {
                 const isLocked = lockSet.has(item.id);
@@ -1362,6 +1505,12 @@
                   </div>
                 `;
               }).join("")}
+            </div>
+            <div class="feedback-row">
+              <button type="button" class="btn-fb" onclick="sendOutfitFeedback(this, ${idx}, 'like')">👍 Like</button>
+              <button type="button" class="btn-fb" onclick="sendOutfitFeedback(this, ${idx}, 'dislike')">👎 Dislike</button>
+              <button type="button" class="btn-fb" onclick="sendOutfitFeedback(this, ${idx}, 'worn')">👕 Worn</button>
+              <span class="fb-status"></span>
             </div>
           </div>
         `;
@@ -2417,6 +2566,10 @@
     // Startup hydration
     (function init() {
       checkHealth();
+      try {
+        const savedText = JSON.parse(localStorage.getItem("pendingItems") || "[]");
+        if (savedText.length) { pendingItems = savedText; renderTextPreview(); }
+      } catch (e) {}
       const savedPhotoItems = localStorage.getItem("pendingPhotoItems");
       if (savedPhotoItems) {
         try { pendingPhotoItems = JSON.parse(savedPhotoItems) || []; renderPhotoPreview(); } catch {}

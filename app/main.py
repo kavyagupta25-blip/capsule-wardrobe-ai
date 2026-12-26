@@ -3,7 +3,7 @@ load_dotenv(override=True)
 
 import json
 import hashlib
-from typing import Any, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import cloudinary.uploader
 from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
@@ -15,6 +15,12 @@ from pydantic import BaseModel, Field
 from app.db import get_connection
 from app.schemas import Category, ClothingItemCreate, ClothingItemResponse, Formality
 from services.embedder import embed_item, embed_text
+from services.retriever import (
+    DEFAULT_CATEGORY_LIMITS,
+    flatten_retrieved,
+    retrieve_by_category,
+)
+from services.personalization import get_preference_profile, log_feedback
 from services.extractor import WardrobeBatchExtract, extract_wardrobe_items
 from services.gap_analysis import (
     analyze_closet_gaps,
@@ -23,6 +29,7 @@ from services.gap_analysis import (
     extract_vision_pieces,
 )
 from services.style_dna import summarize_style_dna
+from services.recommender import DEFAULT_WEIGHTS, rank_outfits
 from services.stylist import (
     OutfitPlanResponse,
     SuggestedBuy,
@@ -212,31 +219,22 @@ class OutfitStyleRequest(BaseModel):
     )
     top_k: int = Field(default=6, ge=2, le=15)
     formality: Optional[Formality] = None
+    color_family: Optional[str] = None
+    season: Optional[str] = None
 
 
 @app.post("/outfits/style", response_model=OutfitPlanResponse)
 def style_outfits(payload: OutfitStyleRequest):
-    query_vector = embed_text(payload.query)
-    vector_str = "[" + ",".join(str(x) for x in query_vector) + "]"
-
-    sql = """
-        SELECT
-            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url,
-            ROUND((1 - (embedding <=> %s::vector))::numeric, 4)::float AS similarity_score
-        FROM wardrobe_items
-        WHERE embedding IS NOT NULL
-    """
-    params = [vector_str]
-
-    if payload.formality:
-        sql += " AND formality = %s"
-        params.append(payload.formality)
-
-    sql += " ORDER BY embedding <=> %s::vector LIMIT %s"
-    params.extend([vector_str, payload.top_k])
-
     with get_connection() as conn:
-        candidates = conn.execute(sql, params).fetchall()
+        by_category = retrieve_by_category(
+            conn=conn,
+            query=payload.query,
+            category_limits=DEFAULT_CATEGORY_LIMITS,
+            formality=payload.formality,
+            color_family=payload.color_family,
+            season=payload.season,
+        )
+    candidates = flatten_retrieved(by_category)
 
     if not candidates:
         raise HTTPException(
@@ -350,35 +348,23 @@ class EnrichedOutfitPlanResponse(BaseModel):
 
 @app.post("/outfits/style/enriched", response_model=EnrichedOutfitPlanResponse)
 def style_outfits_enriched(payload: OutfitStyleRequest):
-    query_vector = embed_text(payload.query)
-    vector_str = "[" + ",".join(str(x) for x in query_vector) + "]"
-
-    sql = """
-        SELECT
-            id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url,
-            ROUND((1 - (embedding <=> %s::vector))::numeric, 4)::float AS similarity_score
-        FROM wardrobe_items
-        WHERE embedding IS NOT NULL
-    """
-    params = [vector_str]
-
-    if payload.formality:
-        sql += " AND formality = %s"
-        params.append(payload.formality)
-
-    sql += " ORDER BY embedding <=> %s::vector LIMIT %s"
-    params.extend([vector_str, payload.top_k])
-
     with get_connection() as conn:
-        candidates = conn.execute(sql, params).fetchall()
+        by_category = retrieve_by_category(
+            conn=conn,
+            query=payload.query,
+            category_limits=DEFAULT_CATEGORY_LIMITS,
+            formality=payload.formality,
+            color_family=payload.color_family,
+            season=payload.season,
+        )
+    candidate_dicts = flatten_retrieved(by_category)
 
-    if not candidates:
+    if not candidate_dicts:
         raise HTTPException(
             status_code=404,
             detail="No matching wardrobe items found for that query.",
         )
 
-    candidate_dicts = [dict(c) for c in candidates]
     items_by_id = {item["id"]: item for item in candidate_dicts}
 
     try:
@@ -1343,16 +1329,17 @@ def style_or_remix_outfit(payload: StyleItemRequest):
             )
 
         all_excluded = list(set(locked_ids) | excluded_set)
-        candidate_rows = conn.execute(
-            """
-            SELECT id, item_name, category, color_family, fit, fabric, formality, aesthetic_tags, image_url
-            FROM wardrobe_items
-            WHERE NOT (id = ANY(%s))
-            ORDER BY id DESC
-            LIMIT 25
-            """,
-            (all_excluded,),
-        ).fetchall()
+        remix_query = " ".join(
+            part for part in [payload.occasion, payload.aesthetic, payload.custom_instructions]
+            if part and part.lower() != "any"
+        ) or "versatile outfit"
+        by_category = retrieve_by_category(
+            conn=conn,
+            query=remix_query,
+            category_limits=DEFAULT_CATEGORY_LIMITS,
+            exclude_ids=all_excluded,
+        )
+        candidate_rows = flatten_retrieved(by_category)
 
         if not candidate_rows:
             raise HTTPException(
@@ -1870,3 +1857,104 @@ def delete_trip_packing_item(item_id: int):
     if not deleted:
         raise HTTPException(status_code=404, detail="Packing item not found")
     return {"deleted": item_id}
+
+
+# ---------- PHASE 2: HYBRID RECOMMENDATION & RANKING ENGINE ----------
+class HybridRankRequest(BaseModel):
+    query: str = Field(..., min_length=2, examples=["formal college presentation"])
+    formality: Optional[Formality] = None
+    color_family: Optional[str] = None
+    season: Optional[str] = None
+    locked_item_ids: List[int] = Field(default_factory=list)
+    top_k: int = Field(default=3, ge=1, le=5)
+    weights: Optional[Dict[str, float]] = None
+
+
+class RankedOutfitResponse(BaseModel):
+    outfit_name: str
+    item_ids: List[int]
+    total_score: float
+    score_breakdown: Dict[str, float]
+    reasoning: str
+    items: List[ClothingItemResponse]
+
+
+@app.post("/outfits/rank", response_model=List[RankedOutfitResponse])
+def rank_hybrid_outfits(payload: HybridRankRequest):
+    with get_connection() as conn:
+        locked_items = []
+        if payload.locked_item_ids:
+            rows = conn.execute(
+                """
+                SELECT id, item_name, category, color_family, fit, fabric, formality,
+                       aesthetic_tags, image_url, COALESCE(season, '{}') AS season
+                FROM wardrobe_items
+                WHERE id = ANY(%s)
+                """,
+                (payload.locked_item_ids,),
+            ).fetchall()
+            locked_items = [dict(r) for r in rows]
+
+        by_category = retrieve_by_category(
+            conn=conn,
+            query=payload.query,
+            category_limits=DEFAULT_CATEGORY_LIMITS,
+            formality=payload.formality,
+            color_family=payload.color_family,
+            season=payload.season,
+            exclude_ids=payload.locked_item_ids,
+        )
+
+        profile = conn.execute(
+            "SELECT dislikes FROM user_style_profile ORDER BY id ASC LIMIT 1"
+        ).fetchone()
+        dislikes = profile["dislikes"] if profile and profile["dislikes"] else []
+        pref_profile = get_preference_profile(conn)
+
+    ranked = rank_outfits(
+        by_category=by_category,
+        query=payload.query,
+        formality=payload.formality,
+        locked_items=locked_items,
+        dislikes=dislikes,
+        preference_profile=pref_profile,
+        weights=payload.weights or DEFAULT_WEIGHTS,
+        top_k=payload.top_k,
+    )
+
+    if not ranked:
+        raise HTTPException(
+            status_code=404,
+            detail="Not enough items across categories to build valid outfit combinations.",
+        )
+
+    return ranked
+
+
+# ---------- PHASE 3: FEEDBACK & LIGHTWEIGHT PERSONALIZATION ----------
+class OutfitFeedbackRequest(BaseModel):
+    garment_ids: List[int] = Field(..., min_length=1)
+    action: Literal["like", "dislike", "save", "worn", "replace"]
+    context_query: Optional[str] = ""
+    outfit_id: Optional[int] = None
+    replaced_item_id: Optional[int] = None
+
+
+@app.post("/outfits/feedback", status_code=201)
+def submit_outfit_feedback(payload: OutfitFeedbackRequest):
+    with get_connection() as conn:
+        result = log_feedback(
+            conn=conn,
+            garment_ids=payload.garment_ids,
+            action=payload.action,
+            context_query=payload.context_query or "",
+            outfit_id=payload.outfit_id,
+            replaced_item_id=payload.replaced_item_id,
+        )
+    return result
+
+
+@app.get("/profile/preferences")
+def read_preference_profile():
+    with get_connection() as conn:
+        return get_preference_profile(conn)
