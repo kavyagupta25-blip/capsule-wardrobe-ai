@@ -1,3 +1,4 @@
+import os
 from typing import List
 
 from dotenv import load_dotenv
@@ -18,9 +19,9 @@ class WardrobeBatchExtract(BaseModel):
     )
 
 
-# Video 3 concept: Chat Model wrapper (Groq free tier)
+# Video 3 concept: Chat Model wrapper (Groq fast/cheap model for text extraction)
 llm = ChatGroq(
-    model="openai/gpt-oss-120b",
+    model=os.getenv("GROQ_FAST_MODEL", "openai/gpt-oss-20b"),
     temperature=0,
     max_retries=2,
 )

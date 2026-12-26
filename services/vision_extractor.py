@@ -3,8 +3,11 @@ import json
 from typing import List
 from groq import Groq
 from app.schemas import ClothingItemCreate
+from services.groq_retry import call_with_groq_retry
 
 client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+VISION_MODEL = os.getenv("GROQ_VISION_MODEL", "qwen/qwen3.8-27b")
+
 
 def extract_clothing_from_image(image_url: str) -> List[ClothingItemCreate]:
     """Send a Cloudinary image URL to Groq Vision and extract ALL visible clothing items."""
@@ -23,19 +26,21 @@ def extract_clothing_from_image(image_url: str) -> List[ClothingItemCreate]:
         "Use lowercase for category, fit, and formality. Do not include markdown code fences or extra text."
     )
 
-    completion = client.chat.completions.create(
-        model="qwen/qwen3.8-27b",
-        messages=[
-            {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": image_url}},
-                ],
-            }
-        ],
-        temperature=0.1,
-        response_format={"type": "json_object"},
+    completion = call_with_groq_retry(
+        lambda: client.chat.completions.create(
+            model=VISION_MODEL,
+            messages=[
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": prompt},
+                        {"type": "image_url", "image_url": {"url": image_url}},
+                    ],
+                }
+            ],
+            temperature=0.1,
+            response_format={"type": "json_object"},
+        )
     )
 
     raw_json = completion.choices[0].message.content
